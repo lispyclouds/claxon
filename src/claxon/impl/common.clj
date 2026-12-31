@@ -30,7 +30,7 @@
             [u p nil])
 
           :else
-          [user-info nil user-info])]
+          [nil nil user-info])]
     {:scheme scheme
      :host host
      :port port
@@ -38,23 +38,41 @@
      :password password
      :token token}))
 
+(defn merge-credentials
+  [opts {:keys [user password token]}]
+  (let [opts (cond-> opts
+               user (assoc :user user)
+               password (assoc :pass password)
+               token (assoc :auth_token token))
+        mechanisms (cond-> #{}
+                     (or (some? (:user opts))
+                         (some? (:pass opts))) (conj :user-pass)
+                     (some? (:auth_token opts)) (conj :token))]
+    (when (> (count mechanisms) 1)
+      (throw (ex-info "Multiple authentication mechanisms configured"
+                      {:mechanisms mechanisms})))
+    opts))
+
 (defn subject-matches?
   [subject subject-pattern]
   (let [s-pattern (.split DOT subject-pattern)
         sub (.split DOT subject)
         pc (alength s-pattern)
-        sc (alength sub)]
-    (if-not (or (= pc sc)
-                (and (= ">" (last s-pattern))
-                     (<= (- pc 1) sc)))
-      false
-      (->> s-pattern
-           (take-while #(not= % ">"))
-           (map (fn [s p]
-                  (or (= s p)
-                      (= "*" p)))
-                sub)
-           (every? identity)))))
+        sc (alength sub)
+        tail? (= ">" (aget s-pattern (dec pc)))
+        prefix-count (if tail? (dec pc) pc)]
+    (if (or (= pc sc)
+            (and tail? (< pc sc)))
+      (loop [i 0]
+        (if (= i prefix-count)
+          true
+          (let [p (aget s-pattern i)
+                s (aget sub i)]
+            (cond
+              (= ">" p) false
+              (or (= p s) (= "*" p)) (recur (inc i))
+              :else false))))
+      false)))
 
 (defn matches?
   [frame matcher]

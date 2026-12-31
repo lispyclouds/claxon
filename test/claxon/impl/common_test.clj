@@ -20,9 +20,9 @@
       (is (= "s3cret" password))
       (is (nil? token))))
 
-  (testing "bare userinfo (no colon) is treated as a token, also echoed as user"
+  (testing "bare userinfo (no colon) is treated as a token"
     (let [{:keys [user password token]} (ic/parse-nats-url "nats://mytoken@localhost:4222")]
-      (is (= "mytoken" user))
+      (is (nil? user))
       (is (nil? password))
       (is (= "mytoken" token))))
 
@@ -40,6 +40,34 @@
     (let [{:keys [user password]} (ic/parse-nats-url "nats://alice:pass:word@localhost:4222")]
       (is (= "alice" user))
       (is (= "pass:word" password)))))
+
+(deftest merge-credentials
+  (testing "no credentials leaves opts unchanged"
+    (is (= {:verbose false} (ic/merge-credentials {:verbose false} {}))))
+
+  (testing "URL user/password overrides opts user/pass"
+    (is (= {:user "alice" :pass "secret"}
+           (select-keys (ic/merge-credentials {:user "old" :pass "old"}
+                                              {:user "alice" :password "secret"})
+                        [:user :pass]))))
+
+  (testing "URL token sets auth_token only"
+    (is (= {:auth_token "mytoken"}
+           (select-keys (ic/merge-credentials {} {:token "mytoken"})
+                        [:user :pass :auth_token]))))
+
+  (testing "user/pass opts with token URL throws"
+    (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Multiple authentication mechanisms"
+                          (ic/merge-credentials {:user "u" :pass "p"} {:token "t"}))))
+
+  (testing "token opts with user/pass URL throws"
+    (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Multiple authentication mechanisms"
+                          (ic/merge-credentials {:auth_token "t"}
+                                                {:user "u" :password "p"}))))
+
+  (testing "multiple mechanisms in opts throws"
+    (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Multiple authentication mechanisms"
+                          (ic/merge-credentials {:user "u" :pass "p" :auth_token "t"} nil)))))
 
 (deftest matches?
   (testing "an empty/nil sub-map is satisfied by anything, including nil super"
@@ -77,8 +105,17 @@
   (testing "match message subject with fewer elements then required for > wildcard"
     (is (false? (ic/matches? {:op "MSG" :sid "1" :subject "aa"} {:op "MSG" :subject "aa.bb.>"}))))
 
+  (testing "> wildcard requires at least one token after the prefix"
+    (is (false? (ic/matches? {:op "MSG" :sid "1" :subject "aa"} {:op "MSG" :subject "aa.>"})))
+    (is (false? (ic/matches? {:op "MSG" :sid "1" :subject "aa.bb"} {:op "MSG" :subject "aa.*.>"}))))
+
   (testing "match message subject with pattern with one * and one > wildcard"
-    (is (ic/matches? {:op "MSG" :sid "1" :subject "aa.bb.cc.dd"} {:op "MSG" :subject "aa.*.>"})))
+    (is (ic/matches? {:op "MSG" :sid "1" :subject "aa.bb.cc.dd"} {:op "MSG" :subject "aa.*.>"}))
+    (is (ic/matches? {:op "MSG" :sid "1" :subject "aa.bb.cc"} {:op "MSG" :subject "aa.*.>"})))
+
+  (testing "> wildcard is only valid as the final token"
+    (is (false? (ic/matches? {:op "MSG" :sid "1" :subject "aa.bb.cc"} {:op "MSG" :subject "aa.>.cc"})))
+    (is (false? (ic/matches? {:op "MSG" :sid "1" :subject "aa.bb.cc"} {:op "MSG" :subject "aa.>.>"}))))
 
   (testing "a key present in sub but absent from super fails the match"
     (is (false? (ic/matches? {:op "MSG"} {:op "MSG" :sid "1"}))))

@@ -20,7 +20,7 @@ All values would be passed as described.
 (nats/invoke conn {:op "SUB" :args {:subject "demo" :sid "1"}})
 (nats/invoke conn {:op "PUB" :args {:subject "demo"} :payloads {:body "hello, nats"}})
 
-;; => prints "received: hello, nats" shortly after, on the reader thread
+;; => prints "received: hello, nats" shortly after, on a handler task thread
 
 (nats/close conn)
 ```

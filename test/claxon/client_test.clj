@@ -76,6 +76,16 @@
           id-2 (client/add-handler conn (fn [_ _]) {:op "PING" :args nil})]
       (is (= #{id-1 id-2} (set (keys (get @(:handlers conn) "PING"))))))))
 
+(deftest connect-auth-conflicts
+  (testing "throws when opts configure user/pass and token auth together"
+    (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Multiple authentication mechanisms"
+                          (client/connect {:user "u" :pass "p" :auth_token "t"}))))
+
+  (testing "throws when URL credentials conflict with opts credentials"
+    (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Multiple authentication mechanisms"
+                          (client/connect {:claxon/urls ["nats://u:p@localhost:4222"]
+                                           :auth_token "t"})))))
+
 (deftest remove-handler
   (testing "removes the handler"
     (let [conn (test-conn)

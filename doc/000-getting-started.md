@@ -41,6 +41,7 @@ Opens a connection to a NATS server and performs the `INFO`/`CONNECT` handshake.
 ```
 
 `opts` is merged over `claxon.conf/defaults`. Any non `:claxon/` namespaced key passed (e.g. `:user`, `:pass`) is forwarded verbatim to the server.
+Configuring more than one authentication mechanism (user/password and token) throws an exception.
 See CONNECT [docs](https://docs.nats.io/reference/reference-protocols/nats-protocol#connect) for all options.
 
 | key                    | default                                       | details                                                                                                                |
@@ -51,7 +52,7 @@ See CONNECT [docs](https://docs.nats.io/reference/reference-protocols/nats-proto
 | `:pedantic`            | `false`                                       | Set additional strict format checking.                                                                                 |
 | `:verbose`             | `false`                                       | Set +OK protocol acknowledgements.                                                                                     |
 | `:protocol`            | `1`                                           | 0 or 1 inidicates support for dynamic INFO messages from the sever.                                                    |
-| `:claxon/executor`     | `(Executors/newVirtualThreadPerTaskExecutor)` | Executor used to run the background frame-reading loop and handlers.                                                   |
+| `:claxon/executor`     | `(Executors/newVirtualThreadPerTaskExecutor)` | Executor used to run the background frame-reading loop and handlers. Created lazily per connection if not supplied.     |
 | `:claxon/frame-shapes` | the full NATS op table                        | The data-driven protocol description. Override this with care.                                                         |
 | `:claxon/handlers`     | a `PING` responder and an `-ERR` handler      | Handlers registered automatically on connect.                                                                          |
 | `:claxon/timeout-ms`   | `2000`                                        | Socket connect timeout per URL.                                                                                        |
@@ -106,7 +107,15 @@ Note: if there's an uncaught error in the err handler, **it will be swallowed**.
 ```
 
 The handler receives `(frame conn)` the parsed frame and the connection it arrived on.
-Handlers run on the background reader thread; keep them fast or hand off work yourself (e.g. via `future` or a queue).
+
+Handlers do not run on the background reader thread. Each matching handler invocation is submitted as a separate task to the connection's `:claxon/executor` (by default a virtual-thread-per-task executor). This means:
+
+- handlers for consecutive frames may run concurrently and out of order;
+- multiple handlers matching the same frame may also run concurrently;
+- there is no ordering or serialization guarantee between handler invocations; and
+- slow handlers can accumulate unprocessed tasks, as there is no backpressure.
+
+Keep handlers thread-safe and provide your own synchronization or ordering (e.g. a queue) if you need it.
 
 ### remove-handler
 

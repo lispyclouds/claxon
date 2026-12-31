@@ -19,13 +19,14 @@ Overall, all it does is:
 1. Attempt to connect to a NATS instance with options.
 1. Read the `INFO` message and upgrade to TLS if necessary.
 1. Setup a few default handlers for `PING` and `-ERR` messages.
-1. Start an infinite event loop on a background thread which dispatches frames to relevant handlers based on the default op table.
+1. Start an infinite event loop on a background thread which submits matching handler invocations to the executor based on the default op table.
 1. Handlers can be added and removed orthogonally per connection.
 
 ### Considerations
 
 - Java 21+ and Virtual threads are assumed. This model serves really well for a NATS client which is designed for lightweight high throughput systems.
 - Handlers are plain functions receiving the frame and the connection with basic matching based dispatch. Further logic is often business specific and is left to the users.
+- Handler invocations may run concurrently and out of order as each matching invocation is submitted to the connection executor; users needing ordering or serialization need to provide it themselves.
 - Claxon is quite minimal in the sense that all it knows is how to do TCP and basic table driven parsing. This ensures flexibility in both backwards and forwards direction and is mostly externally configurable.
 - It is at the end of the day a `some assembly required` lib, trading off convenience over flexibility.
 - It's designed for long-running, sustained throughput usage with emphasis routing performance and low allocations which translates to more interop-heavy code which may have lesser perf on non JVM/interpreted/reflective envs like Babashka which are more suited for short lived code.
