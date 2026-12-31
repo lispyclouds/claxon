@@ -16,6 +16,9 @@
   As part of args, subjects work as patterns as defined by NATS subject hierarchy wildcards.
   Takes in an optional error-handler in case of uncaught exceptions in the handler.
   The handler will be passed in the frame and conn, the err-handler the exception as well.
+  Each matching handler invocation is submitted to the connection's executor, so handlers
+  may run concurrently and out of order across frames and across handlers; handlers must
+  be thread-safe or provide their own ordering.
   NOTE: Uncaught exceptions in the error-handler will be swallowed.
   Returns a handler id, usable with remove-handler."
   ([conn handler matches]

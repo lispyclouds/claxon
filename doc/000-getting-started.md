@@ -106,7 +106,15 @@ Note: if there's an uncaught error in the err handler, **it will be swallowed**.
 ```
 
 The handler receives `(frame conn)` the parsed frame and the connection it arrived on.
-Handlers run on the background reader thread; keep them fast or hand off work yourself (e.g. via `future` or a queue).
+
+Handlers do not run on the background reader thread. Each matching handler invocation is submitted as a separate task to the connection's `:claxon/executor` (by default a virtual-thread-per-task executor). This means:
+
+- handlers for consecutive frames may run concurrently and out of order;
+- multiple handlers matching the same frame may also run concurrently;
+- there is no ordering or serialization guarantee between handler invocations; and
+- slow handlers can accumulate unprocessed tasks, as there is no backpressure.
+
+Keep handlers thread-safe and provide your own synchronization or ordering (e.g. a queue) if you need it.
 
 ### remove-handler
 
