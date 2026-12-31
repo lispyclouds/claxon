@@ -43,18 +43,20 @@
   (let [s-pattern (.split DOT subject-pattern)
         sub (.split DOT subject)
         pc (alength s-pattern)
-        sc (alength sub)]
-    (if-not (or (= pc sc)
-                (and (= ">" (last s-pattern))
-                     (<= (- pc 1) sc)))
-      false
-      (->> s-pattern
-           (take-while #(not= % ">"))
-           (map (fn [s p]
-                  (or (= s p)
-                      (= "*" p)))
-                sub)
-           (every? identity)))))
+        sc (alength sub)
+        tail? (= ">" (aget s-pattern (dec pc)))
+        prefix-count (if tail? (dec pc) pc)]
+    (if (if tail? (<= pc sc) (= pc sc))
+      (loop [i 0]
+        (if (= i prefix-count)
+          true
+          (let [p (aget s-pattern i)
+                s (aget sub i)]
+            (cond
+              (= ">" p) false
+              (or (= p s) (= "*" p)) (recur (inc i))
+              :else false))))
+      false)))
 
 (defn matches?
   [frame matcher]

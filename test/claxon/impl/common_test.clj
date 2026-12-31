@@ -77,8 +77,17 @@
   (testing "match message subject with fewer elements then required for > wildcard"
     (is (false? (ic/matches? {:op "MSG" :sid "1" :subject "aa"} {:op "MSG" :subject "aa.bb.>"}))))
 
+  (testing "> wildcard requires at least one token after the prefix"
+    (is (false? (ic/matches? {:op "MSG" :sid "1" :subject "aa"} {:op "MSG" :subject "aa.>"})))
+    (is (false? (ic/matches? {:op "MSG" :sid "1" :subject "aa.bb"} {:op "MSG" :subject "aa.*.>"}))))
+
   (testing "match message subject with pattern with one * and one > wildcard"
-    (is (ic/matches? {:op "MSG" :sid "1" :subject "aa.bb.cc.dd"} {:op "MSG" :subject "aa.*.>"})))
+    (is (ic/matches? {:op "MSG" :sid "1" :subject "aa.bb.cc.dd"} {:op "MSG" :subject "aa.*.>"}))
+    (is (ic/matches? {:op "MSG" :sid "1" :subject "aa.bb.cc"} {:op "MSG" :subject "aa.*.>"})))
+
+  (testing "> wildcard is only valid as the final token"
+    (is (false? (ic/matches? {:op "MSG" :sid "1" :subject "aa.bb.cc"} {:op "MSG" :subject "aa.>.cc"})))
+    (is (false? (ic/matches? {:op "MSG" :sid "1" :subject "aa.bb.cc"} {:op "MSG" :subject "aa.>.>"}))))
 
   (testing "a key present in sub but absent from super fails the match"
     (is (false? (ic/matches? {:op "MSG"} {:op "MSG" :sid "1"}))))
