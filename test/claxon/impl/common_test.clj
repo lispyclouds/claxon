@@ -48,7 +48,7 @@
   (testing "URL user/password overrides opts user/pass"
     (is (= {:user "alice" :pass "secret"}
            (select-keys (ic/merge-credentials {:user "old" :pass "old"}
-                                               {:user "alice" :password "secret"})
+                                              {:user "alice" :password "secret"})
                         [:user :pass]))))
 
   (testing "URL token sets auth_token only"
