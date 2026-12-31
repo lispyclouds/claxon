@@ -41,6 +41,7 @@ Opens a connection to a NATS server and performs the `INFO`/`CONNECT` handshake.
 ```
 
 `opts` is merged over `claxon.conf/defaults`. Any non `:claxon/` namespaced key passed (e.g. `:user`, `:pass`) is forwarded verbatim to the server.
+Configuring more than one authentication mechanism (user/password and token) throws an exception.
 See CONNECT [docs](https://docs.nats.io/reference/reference-protocols/nats-protocol#connect) for all options.
 
 | key                    | default                                       | details                                                                                                                |

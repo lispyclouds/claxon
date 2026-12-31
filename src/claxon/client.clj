@@ -43,6 +43,7 @@
   "Connects to a NATS server and performs the INFO/CONNECT handshake, upgrading to TLS if required.
   opts are merged over claxon.conf/defaults.
   Credentials found in the URLs are preferred over the ones supplied as fn opts.
+  Throws if multiple authentication mechanisms (user/pass and token) are configured.
   Returns a conn map to be passed to other functions."
   ([]
    (connect {}))
@@ -56,26 +57,22 @@
                  claxon/ssl-context
                  claxon/ca-certs
                  claxon/frame-shapes]} opts
-         {:keys [host port ^Socket socket user password token]}
-         (->> urls
-              (map ic/parse-nats-url)
-              (shuffle)
-              (some (fn [{:keys [^String host ^Integer port user password token]}]
-                      (try
-                        {:socket (doto (Socket.)
-                                   (.connect (InetSocketAddress. host port) timeout-ms))
-                         :host host
-                         :port port
-                         :user user
-                         :password password
-                         :token token}
-                        (catch Exception _ false)))))
+         url-opts (->> urls
+                       (map ic/parse-nats-url)
+                       (shuffle)
+                       (map (fn [url-info]
+                              (assoc url-info :opts (ic/merge-credentials opts url-info)))))
+         {:keys [host port ^Socket socket]
+          selected-opts :opts}
+         (some (fn [{:keys [^String host ^Integer port] :as url-info}]
+                 (try
+                   (assoc url-info
+                          :socket (doto (Socket.)
+                                    (.connect (InetSocketAddress. host port) timeout-ms)))
+                   (catch Exception _ false)))
+               url-opts)
          _ (when-not socket
              (throw (ex-info "Cannot connect to any of the urls" {:urls urls})))
-         opts (cond-> opts
-                user (assoc :user user)
-                password (assoc :pass password)
-                token (assoc :auth_token token))
          in (-> socket
                 .getInputStream
                 BufferedInputStream.)
@@ -116,7 +113,7 @@
      (ir/start conn)
      (iw/snd conn
              "CONNECT"
-             {:opts (dissoc opts
+             {:opts (dissoc selected-opts
                             :claxon/urls
                             :claxon/timeout-ms
                             :claxon/executor
