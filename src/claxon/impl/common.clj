@@ -46,7 +46,8 @@
         sc (alength sub)
         tail? (= ">" (aget s-pattern (dec pc)))
         prefix-count (if tail? (dec pc) pc)]
-    (if (if tail? (<= pc sc) (= pc sc))
+    (if (or (= pc sc)
+            (and tail? (< pc sc)))
       (loop [i 0]
         (if (= i prefix-count)
           true
