@@ -8,7 +8,7 @@
   (:import
    [java.io BufferedInputStream BufferedOutputStream]
    [java.net InetSocketAddress Socket]
-   [java.util.concurrent ExecutorService]
+   [java.util.concurrent ExecutorService Executors]
    [java.util.concurrent.locks ReentrantLock]))
 
 (defn add-handler
@@ -82,7 +82,6 @@
          conn {:socket socket
                :in in
                :out out
-               :executor executor
                :frame-shapes frame-shapes
                :write-lock (ReentrantLock.)
                :handler-ids (atom 0)
@@ -106,24 +105,33 @@
                          :out (-> ssock
                                   .getOutputStream
                                   BufferedOutputStream.)))
-                conn)]
-     (run! (fn [[{:keys [op args]} {:keys [f ef]}]]
-             (add-handler conn f ef {:op op :args args}))
-           handlers)
-     (ir/start conn)
-     (iw/snd conn
-             "CONNECT"
-             {:opts (dissoc selected-opts
-                            :claxon/urls
-                            :claxon/timeout-ms
-                            :claxon/executor
-                            :claxon/handlers
-                            :claxon/verify-tls
-                            :claxon/ssl-context
-                            :claxon/ca-certs
-                            :claxon/frame-shapes)}
-             nil)
-     conn)))
+                conn)
+         owns-executor? (nil? executor)
+         executor (or executor (Executors/newVirtualThreadPerTaskExecutor))
+         conn (assoc conn :executor executor)]
+     (try
+       (run! (fn [[{:keys [op args]} {:keys [f ef]}]]
+               (add-handler conn f ef {:op op :args args}))
+             handlers)
+       (ir/start conn)
+       (iw/snd conn
+               "CONNECT"
+               {:opts (dissoc selected-opts
+                              :claxon/urls
+                              :claxon/timeout-ms
+                              :claxon/executor
+                              :claxon/handlers
+                              :claxon/verify-tls
+                              :claxon/ssl-context
+                              :claxon/ca-certs
+                              :claxon/frame-shapes)}
+               nil)
+       conn
+       (catch Throwable t
+         (when owns-executor?
+           (ExecutorService/.shutdown executor))
+         (Socket/.close (:socket conn))
+         (throw t))))))
 
 (defn invoke
   "Sends a frame ({:op ... :args ... :payloads ...}) to the server over conn.

@@ -1,8 +1,6 @@
 (ns claxon.conf
   (:require
-   [claxon.impl.write :as iw])
-  (:import
-   [java.util.concurrent Executors]))
+   [claxon.impl.write :as iw]))
 
 (defn defaults
   []
@@ -14,7 +12,6 @@
    :protocol 1
    :claxon/urls ["nats://localhost:4222"]
    :claxon/timeout-ms 2000
-   :claxon/executor (Executors/newVirtualThreadPerTaskExecutor)
    :claxon/handlers {{:op "PING"} {:f (fn [_ conn] (iw/snd conn "PONG" nil nil))
                                    :ef (fn [_ _ ex] (prn ex))}
                      {:op "-ERR"} {:f (fn [{:keys [args]} _]
