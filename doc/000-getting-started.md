@@ -5,7 +5,7 @@ Babashka 1.13.224+, Java 21+ and availability of virtual threads is assumed by d
 ### Clojure CLI/deps.edn and Babashka
 
 ```clojure
-{org.clojars.lispyclouds/claxon {:mvn/version "1.6"}}
+{org.clojars.lispyclouds/claxon {:mvn/version "1.7"}}
 
 ; as a git dep
 {io.github.lispyclouds/claxon {:git/sha "<COMMIT SHA>"}}
@@ -14,7 +14,7 @@ Babashka 1.13.224+, Java 21+ and availability of virtual threads is assumed by d
 ### Leiningen
 
 ```clojure
-[org.clojars.lispyclouds/claxon "1.6"]
+[org.clojars.lispyclouds/claxon "1.7"]
 ```
 
 ## API

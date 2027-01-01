@@ -4,7 +4,7 @@
 
 (def lib 'org.clojars.lispyclouds/claxon)
 
-(def version "1.6")
+(def version "1.7")
 
 (def class-dir "target/classes")
 
